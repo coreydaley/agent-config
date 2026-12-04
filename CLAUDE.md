@@ -51,6 +51,10 @@ Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `style`, `ci`
 
 Claude Code has access to file system tools (Read, Write, Edit, Glob, Grep), Bash, and browser tools. Use dedicated tools (Read, Edit, Glob) in preference to Bash equivalents.
 
+### Reminders go in Apple Reminders
+
+When something needs a reminder (check back on a date, a deadline, a follow-up), create it in the **Apple Reminders app** (via `osascript`, default list, with a due date and alert, and enough context in the notes to act on it; build the date field by field with `set day of d to 1` before setting year and month, or it rolls over into the wrong month). Don't use Claude scheduled tasks, cron jobs or other internal reminders for this; they only fire while the app is open and don't notify the user. Scheduled tasks are only for unattended work Claude should actually do, and only when the user asks for one.
+
 ### Apple StoreKit tests need the GUI launchd domain (any project with `SKTestSession`)
 
 `SKTestSession`-backed StoreKit tests only work in the **logged-in GUI launchd domain**. Running `xcodebuild test` through the **Bash tool** (a non-GUI launchd domain) makes transactions come back `.unverified` with an empty `Transaction.currentEntitlements`, so every "buy → owned" entitlement test fails while "not owned" cases pass — it *looks* like a code bug but is not. They pass in **Xcode ⌘U** and on a **GUI-session runner** (e.g. the `xcuitest-on-mini` skill, which uses `launchctl asuser`). **Never trust a Bash `xcodebuild test` result for `SKTestSession` entitlement tests** — run them via ⌘U or a GUI-domain runner, and keep them serial (`@Suite(.serialized)` + a non-parallelizable test target, since the StoreKit test env is process-global per-user). A corrupt local StoreKit agent (transactions unverified even in the GUI domain) is fixed by quitting Xcode, `rm -rf ~/Library/Caches/com.apple.storekitagent`, and rebooting. Don't dismiss these reds as "environmental noise" — diagnose the domain.
@@ -94,7 +98,7 @@ Currently:
 
 Skills with multi-phase workflows (review pipelines, feature planning, address-feedback loops) use the **dot-graph skill pattern**: the flow is a `graph.dot` with per-node markdown sidecars under `nodes/`, walked deterministically by `lib/graph_walker.py`. The graph is the source of truth — drift between prose and routing is structurally impossible. Reference: [`docs/DOT-GRAPH-SKILL-PATTERN.md`](docs/DOT-GRAPH-SKILL-PATTERN.md).
 
-Skills currently on this pattern: `commit`, `pr-plan`, `pr-build`, `pr-review`, `pr-fix`, `pr-polish`, `review-design`, `feature-create`, `feature-plan`, `feature-work`, all 30 `audit-*` skills (22 apple + 8 general/web). CLI-wrapper skills (`gh`, `gws`, `obsidian`, `orbstack`) are not on this pattern — they're one-shot operations with no internal state machine.
+Skills currently on this pattern: `commit`, `pr-plan`, `pr-build`, `pr-review`, `pr-fix`, `pr-polish`, `review-design`, `feature-create`, `feature-plan`, `feature-work`, all 29 `audit-*` skills (22 apple + 7 general/web). CLI-wrapper skills (`gh`, `gws`, `obsidian`, `orbstack`) are not on this pattern — they're one-shot operations with no internal state machine.
 
 ## Feature workflow
 
@@ -117,6 +121,7 @@ Across every project (all on GitHub), issues carry three **orthogonal** label ax
   - `deferred/scale-gated` — premature; revisit only when a stated threshold is crossed (record the threshold in the issue).
   - `deferred/too-big` — tabled on effort; needs a dedicated push (usually pairs with `size/L`+).
   - `deferred/blocked-upstream` — waiting on a third party / dependency.
+  - `deferred/needs-design` — parked until we decide what it should be; a comment on the issue says what has to be settled first.
 
 A fourth, terminal axis sits alongside these:
 
