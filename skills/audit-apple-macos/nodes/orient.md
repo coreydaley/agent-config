@@ -153,6 +153,25 @@ done
 } > "$AUDIT_DIR/tooling-raw/sparkle-detection.txt" 2>&1
 ```
 
+### 8b. Container-bound output (App Review 2.4.5(i))
+
+Sandboxed temp / Application Support / Caches directories live inside the app container. App Review rejected a Mac App Store app under 2.4.5(i) because its Shortcuts actions returned `IntentFile(fileURL:)` pointing at a sandbox temp folder, leaving user output in the container. Capture the candidate sites for reviewers.
+
+```bash
+{
+  echo "=== IntentFile(fileURL:) returns ==="
+  grep -rn "IntentFile(fileURL:" --include="*.swift" "$PROJECT_CWD" 2>/dev/null | head -30
+  echo
+  echo "=== Temp / container writes in App Intents files ==="
+  grep -rlE "AppIntent|IntentFile" --include="*.swift" "$PROJECT_CWD" 2>/dev/null \
+    | xargs grep -nE "temporaryDirectory|NSTemporaryDirectory|applicationSupportDirectory|cachesDirectory|removeItem\(at:" 2>/dev/null | head -40
+  echo
+  echo "=== UI revealing container paths ==="
+  grep -rnE "activateFileViewerSelecting|Library/Containers|Reveal in Finder|Show in Finder" \
+    --include="*.swift" "$PROJECT_CWD" 2>/dev/null | head -20
+} > "$AUDIT_DIR/tooling-raw/container-output.txt" 2>&1
+```
+
 ### 9. Phase 1 emergency-exit check
 
 **Apple-macos has no emergency-exit triggers.** Always proceed.

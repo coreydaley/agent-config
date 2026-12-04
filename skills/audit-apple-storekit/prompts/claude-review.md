@@ -23,6 +23,9 @@ those files first:
 - transaction-updates.txt — Transaction.updates observer sites
 - appstore-sync-usage.txt — AppStore.sync() call sites
 - paywall-views.txt — paths of likely paywall view files
+- sktestsession.txt — SKTestSession call sites, serialization markers,
+  clearTransactions placement, and every CI / script line that runs
+  the tests (look for headless shells, SSH, launchd-started runners)
 
 Write all findings to claude.md (in the audit dir you were granted write
 access to) using this exact table format:
@@ -131,6 +134,38 @@ clearTransactions); `SKTestSession.clearTransactions()` /
 `Transaction.deleteCurrentEntitlement()` in test teardown. Flag projects
 shipping IAP with zero automated tests of the purchase flow.
 
+SKTestSession execution environment (real failure mode, not
+theoretical): SKTestSession entitlement tests only work in the
+logged-in GUI launchd domain. From a non-GUI context — an AI agent's
+Bash tool, plain SSH, a launchd daemon / LaunchDaemon-based CI
+runner — buyProduct succeeds but the transaction is `.unverified`,
+never finishes, and Transaction.currentEntitlements is empty, so every
+"buy then expect owned" test fails and every "not owned" test passes.
+That owned/not-owned split looks like an entitlement bug; it is the
+environment. Flag: (a) CI or scripts that run SKTestSession suites via
+headless `xcodebuild test` / `swift test` / SSH with no GUI-session
+path (Xcode Cloud, a logged-in runner, or `launchctl asuser <uid>`) —
+the suite is either permanently red or someone will "fix" correct
+code to make it green; (b) StoreKit suites not serialized
+(`@Suite(.serialized)` + non-parallelizable test target) — the StoreKit
+test environment is process-global per user; (c) `clearTransactions()`
+only at setup, not in a `defer` / teardown (leftover purchases leak
+into the next run and into the next ⌘R launch); (d) assertions against
+a shared/singleton store that resolved currentEntitlements at test-host
+launch, before the test's session existed — each test should build its
+own store after arranging its scenario, without the long-lived
+Transaction.updates listener; (e) refund tests that assert "locked"
+immediately after `refundTransaction` instead of polling with a bound
+(refunds propagate asynchronously). Do NOT accept a failing
+SKTestSession result from a non-GUI run as evidence of a code defect;
+Verification for these is Xcode ⌘U or a GUI-domain runner. Separate
+symptom: transactions unverified even under ⌘U = a corrupt local
+StoreKit agent (quit Xcode, remove
+~/Library/Caches/com.apple.storekitagent, reboot) — environment, not
+code. Known gaps to accept rather than flag: `.userCancelled` with
+dialogs disabled and `.familyShared` ownership cannot be produced by
+SKTestSession.
+
 (11) PaywallUX — Paywall conforms to App Store Review Guideline 3.1.2:
 must show subscription details (duration, price, renewal terms link,
 privacy link), restore-purchases button present, cancel flow that
@@ -180,6 +215,11 @@ High anchors:
 - Promotional offer signature generated client-side (every promo offer
   purchase rejected by Apple AND the signing key is extractable)
 - No `.storekit` configuration → no automated testing of IAP
+- SKTestSession entitlement tests wired into a non-GUI CI / shell path
+  (false failures on correct code; invites "fixing" working entitlement
+  logic)
+- StoreKit test suite not serialized, or clearTransactions() missing
+  from teardown (cross-test and cross-run state leakage)
 - Transaction not `finish()`ed (queue redelivers indefinitely)
 - JWS not server-validated for an app that has a server backend
 

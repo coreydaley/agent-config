@@ -119,6 +119,7 @@ Output
       verificationresult-usage.txt
       appstore-sync-usage.txt
       paywall-views.txt          (likely paywall view files)
+      sktestsession.txt          (SKTestSession sites + test runners)
       STATUS.md
     claude.md                   (Phase 2 review sub-agent, A-prefix)
     synthesis.md                (Phase 3, S-prefix)

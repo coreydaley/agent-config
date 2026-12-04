@@ -85,6 +85,22 @@ is removed (no signal); time-based assertions without injected clocks;
 wall-clock sleep; run-order dependence; tests that depend on real
 network / real device IDs / Bundle.main resources unavailable in test
 target.
+Environment-dependent tests: SKTestSession (StoreKit) tests only pass
+in the logged-in GUI launchd domain. Run headless (an agent's shell
+tool, plain SSH, a launchd-started CI runner) the purchase comes back
+`.unverified` and currentEntitlements is empty, so every "buy then
+owned" test fails while every "not owned" test passes. Flag CI / script
+paths (see the test-runner section of test-inventory.txt) that run
+SKTestSession suites headless with no GUI-session alternative (Xcode
+Cloud, a logged-in runner, `launchctl asuser <uid>`), and StoreKit
+suites that aren't serialized (`@Suite(.serialized)` plus a
+non-parallelizable target — the StoreKit test environment is
+process-global per user). If swift-test.log shows SKTestSession
+"owned" failures with passing "not owned" cases, report it as an
+environment finding, NOT a product defect — this audit's own orient
+ran headless. Implementation-correctness depth for StoreKit tests
+(teardown, fresh store per test, async refund polling) belongs in
+audit-apple-storekit.
 
 (10) Test fixtures & data — realistic, centralized; SwiftData / Core
 Data test models in dedicated Tests/Fixtures/; no test depending on
@@ -110,6 +126,9 @@ Medium anchors:
 - Missing previews on important Views
 - Snapshot tests not covering AX5 / dark mode
 - CI does not run the UI test target
+- SKTestSession suites run only from a headless shell / SSH / launchd
+  CI path (permanently red or misleadingly green; can trigger
+  "fixes" to correct entitlement code)
 
 Low anchors:
 - Swift Testing migration opportunities on working XCTest suites
