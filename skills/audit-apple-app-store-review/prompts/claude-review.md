@@ -13,7 +13,11 @@ those files first: info-plist-full.txt (capability claims),
 privacy-manifests.txt (Privacy Manifest), storekit-usage.txt (IAP /
 subscription detection), auth-and-push.txt (push / Sign in with Apple /
 third-party sign-in detection), placeholder-content.txt (placeholder /
-"coming soon" text).
+"coming soon" text), non-public-libs.txt (linked system libraries and
+whether the SDK ships a header for each), binary-imports.txt (otool -L
+/ nm -u per Mach-O in a built bundle, if one was found),
+container-output.txt (App Intents / Shortcuts output and container
+paths).
 
 Goal: preempt the most common App Review rejection causes before
 submission. Walk the five sections of the App Store Review Guidelines.
@@ -64,8 +68,43 @@ SECTION 2 — Performance:
   in screenshots)
 - 2.4 Hardware Compatibility (iPad layout works on iPad-supporting
   apps, watchOS / tvOS / visionOS targets actually run)
+- 2.4.5(i) Mac App Store — the app must not save user-facing output
+  into its own container. In a sandboxed Mac app,
+  temporaryDirectory / NSTemporaryDirectory() / Application Support /
+  Caches all live INSIDE the container. Real rejection: Shortcuts /
+  App Intents actions that returned IntentFile(fileURL:) pointing at a
+  sandbox temp folder, so the output outlived perform() in a place the
+  user can't manage. Flag every IntentFile(fileURL:) whose URL is under
+  a temp/container directory, and any intent that writes output there
+  without a `defer { removeItem }` before perform() returns. Fix:
+  return IntentFile(data:filename:) and delete the working copy (user
+  routes the result with a downstream Save File action), or write
+  only to a user-chosen location (NSSavePanel / security-scoped
+  bookmark). Also flag UI that sends users into the container (Reveal
+  in Finder on a preferences/container path). Mac App Store only;
+  rate Will Reject when an intent returns a container file URL.
 - 2.5 Software Requirements (private API usage, deprecated frameworks,
   hidden features, runtime reflection)
+- 2.5.1 Public APIs only — a system library that has a .tbd stub in
+  the SDK but NO public header is non-public API, even though it sits
+  in /usr/lib and links without complaint. Real rejection: linking the
+  system liblzma (-llzma / .linkedLibrary("lzma"), typically for
+  libarchive) with a vendored lzma.h, producing undefined _lzma_*
+  symbols bound to /usr/lib/liblzma.5.dylib in the app AND its
+  extensions. libarchive is the same (archive.h is not in the SDK);
+  zlib / bzip2 are fine (zlib.h, bzlib.h ship). Flag every
+  non-public-libs.txt line marked "NO header", every vendored lzma.h /
+  archive.h paired with a system link, and every binary-imports.txt
+  hit (non-allowlisted /usr/lib dylib or undefined _lzma_ / _archive_
+  symbol). Check each .appex separately — App Review scans each
+  Mach-O. Fix: compile the library from source as a static target
+  (e.g. vendored xz built with threads on if libarchive uses
+  lzma_stream_encoder_mt) and drop the system link; add a regression
+  test that fails if the system link reappears. Verification:
+  `nm -u <binary> | grep _lzma_` and `otool -L <binary> | grep lzma`
+  print nothing for the app and every .appex in the Release build.
+  Rate Will Reject when binary-imports.txt confirms the import; Likely
+  Reject when only source evidence exists.
 
 SECTION 3 — Business:
 - 3.1.1 In-App Purchase (digital goods via StoreKit; external

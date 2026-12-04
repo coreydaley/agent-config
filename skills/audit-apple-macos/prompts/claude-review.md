@@ -32,6 +32,8 @@ files first:
 - sparkle-detection.txt — Sparkle package presence and major version
   indicators.
 - schemes.txt — the project's schemes.
+- container-output.txt — IntentFile(fileURL:) returns, temp/container
+  writes inside App Intents files, and UI that reveals container paths.
 
 Write all findings to claude.md (in the audit dir you were granted write
 access to) using this exact table format:
@@ -73,6 +75,24 @@ bookmarks (`URL.bookmarkData(options: .withSecurityScope, ...)`) for
 user-granted file access that must persist across launches. Group
 Containers (`com.apple.security.application-groups`) for cross-target
 sharing.
+User output must not land in the container: under App Sandbox,
+`temporaryDirectory`, `NSTemporaryDirectory()`, Application Support
+and Caches all resolve inside `~/Library/Containers/<bundle-id>/`.
+App Review rejected a Mac App Store app under Guideline 2.4.5(i)
+because six Shortcuts actions returned `IntentFile(fileURL:)` pointing
+at a fresh folder in the sandbox temp directory (the file had to
+outlive `perform()`, and a delayed cleanup didn't count). Flag every
+container-path `IntentFile(fileURL:)` and any intent whose working
+directory isn't removed (`defer { removeItem }`) before `perform()`
+returns. Fix: return `IntentFile(data:filename:)` and delete the
+working copy (Extract-style actions return an array of files named by
+their relative path), so a downstream Save File action picks the
+destination. Also flag Settings/diagnostics UI that reveals a
+container path in Finder. Verification: a test that snapshots the temp
+directory, runs each action's real `perform()`, and asserts no new
+working directory survives (serialize it — temp is process-shared).
+Rate Critical for Mac App Store targets (cross-ref
+audit-apple-app-store-review 2.4.5(i)).
 
 (3) HardenedRuntime — `com.apple.security.cs.*` entitlements required
 for Notarization on any Developer ID-signed app. Flag any that aren't
@@ -162,6 +182,8 @@ Critical anchors:
 - Developer ID distribution without Notarization or without stapling
   → Gatekeeper blocks launch with "cannot be opened because Apple
   cannot check it for malicious software"
+- App Intents / Shortcuts output returned as a container file URL on
+  a Mac App Store target (App Review 2.4.5(i) rejection)
 - `com.apple.security.cs.disable-library-validation` without explicit
   justification on a Mac App Store target (defeats key macOS security
   + invites Notarization rejection)

@@ -22,6 +22,13 @@ those files first:
 - podfile-lock.txt — Podfile.lock content (if CocoaPods is in use)
 - schemes.txt — the project's schemes
 - export-options-plists.txt — any ExportOptions.plist (distribution config)
+- plist-xml-lint.txt — strict XML parse (xmllint) of every Info.plist,
+  .entitlements, PrivacyInfo.xcprivacy, ExportOptions plist; FAIL lines
+  are files Apple's strict upload parser can reject even though
+  `plutil -lint` says OK
+- linked-libraries.txt — every library link (.linkedLibrary, -l flags,
+  .tbd refs), known headerless system libraries, vendored lzma.h /
+  archive.h
 
 Write all findings to claude.md (in the audit dir you were granted write
 access to) using this exact table format:
@@ -103,6 +110,14 @@ Package.resolved location: Xcode 13+ stores per-workspace at
 `*.xcworkspace/xcshareddata/swiftpm/Package.resolved`; a Package-level
 file at the project root can be stale. Transitive bloat: a heavy dep
 pulled in for trivial use (e.g. Alamofire for one POST).
+System-library links: a `.linkedLibrary("lzma")` / `-llzma` (or
+`archive`) link to a library the SDK ships as a .tbd with no header is
+a non-public API link (App Review 2.5.1 rejection, flagged on the app
+and every extension that links it). Flag it here as a build-config
+defect; recommend compiling the library from source as a static
+SwiftPM target and a regression test that fails if the system link
+reappears. The rejection-likelihood rating belongs in
+audit-apple-app-store-review.
 
 (7) Cocoapods (when used) — Podfile.lock committed. Pods/ directory
 either committed (acceptable) or properly .gitignore'd; mixed state
@@ -137,6 +152,17 @@ a single Info.plist with these keys as $(MARKETING_VERSION) /
 $(CURRENT_PROJECT_VERSION) and the project's MARKETING_VERSION /
 CURRENT_PROJECT_VERSION setting cascading to all targets; hardcoded
 versions in multiple targets cause cross-target skew at upload time.
+Strict-XML validity of every XML plist (Info.plist, .entitlements,
+PrivacyInfo.xcprivacy): any FAIL in plist-xml-lint.txt is a finding.
+The real failure was `--` inside an XML comment (a pasted command line
+like `xcrun privacy --bundle ...` or a `codesign` invocation) — legal
+for `plutil -lint`, illegal XML, rejected by App Store Connect
+(ITMS-91056 for the privacy manifest; a plist parse error for
+entitlements). Recommend keeping plists comment-free, or rewriting
+command lines as prose, plus a unit test that strict-parses each plist
+source file with Foundation's XMLParser. Privacy-manifest content
+belongs in audit-apple-privacy; this audit owns the well-formedness of
+all plists.
 LSMinimumSystemVersion (macOS) consistency. INFOPLIST_KEY_* (Xcode 15+
 generated Info.plist keys) vs explicit Info.plist file — flag mixed
 usage that causes drift between the two sources of truth. iOS-distinctive
@@ -179,6 +205,10 @@ Critical anchors:
   rejects)
 - Capability present in Debug.entitlements but missing from
   Release.entitlements (feature silently broken on TestFlight)
+- An XML plist that fails strict parsing (plist-xml-lint.txt FAIL) —
+  App Store Connect upload validation rejects it
+- Linking a headerless system library (liblzma, libarchive) instead
+  of a vendored static build (App Review 2.5.1 rejection)
 
 High anchors:
 - CODE_SIGN_STYLE=Automatic for Release on a CI-built app (signing

@@ -123,6 +123,50 @@ find "$PROJECT_CWD" -name "ExportOptions*.plist" -not -path '*/.build/*' \
   > "$AUDIT_DIR/tooling-raw/export-options-plists.txt" 2>&1 || true
 ```
 
+### 3b. Strict-XML lint of every XML plist
+
+`plutil -lint` and `PropertyListSerialization` are lenient: they accept a plist containing `--` inside an XML comment, which a conforming XML parser must reject. Apple's upload validation parses strictly — this exact bug shipped as ITMS-91056 (invalid privacy manifest) and later recurred in an `.entitlements` header comment that quoted a `codesign` command line. Lint every XML-format plist Apple tooling reads with `xmllint --noout` (fallback: Python's expat parser, run isolated). Binary plists are skipped.
+
+```bash
+{
+  find "$PROJECT_CWD" \( -name "Info.plist" -o -name "*.entitlements" -o -name "PrivacyInfo.xcprivacy"       -o -name "ExportOptions*.plist" \) -not -path '*/.build/*' -not -path '*/DerivedData/*'       -not -path '*/Pods/*' -not -path '*/.git/*' 2>/dev/null     | while read -r f; do
+      head -c 6 "$f" | grep -q 'bplist' && { echo "SKIP (binary plist): $f"; continue; }
+      if command -v xmllint >/dev/null; then
+        out=$(xmllint --noout "$f" 2>&1)
+      else
+        out=$(python3 -I -c 'import sys,xml.etree.ElementTree as E; E.parse(sys.argv[1])' "$f" 2>&1 | tail -1)
+      fi
+      if [ -n "$out" ]; then echo "FAIL: $f"; echo "$out"; else echo "OK: $f"; fi
+      grep -n '<!--' "$f" >/dev/null && echo "  note: contains XML comment(s) — keep plists comment-free"
+    done
+} > "$AUDIT_DIR/tooling-raw/plist-xml-lint.txt" 2>&1
+```
+
+### 3c. Linked libraries (public-header check)
+
+A system library with a `.tbd` stub but no SDK header (e.g. `liblzma`, `libarchive`) is non-public API — linking it got an app rejected under App Review Guideline 2.5.1. Record every library link so reviewers can flag it here as a build-config defect; the App Review framing and built-binary `nm -u` / `otool -L` evidence live in `audit-apple-app-store-review`.
+
+```bash
+SDK=$(xcrun --show-sdk-path 2>/dev/null)
+{
+  echo "=== .linkedLibrary / -l flags / .tbd references ==="
+  grep -rnoE '\.linkedLibrary\("[A-Za-z0-9_+.-]+"' --include='Package.swift' "$PROJECT_CWD" 2>/dev/null
+  grep -rnoE '(^|[[:space:]"])-l[A-Za-z0-9_+.-]+' --include='*.xcconfig' --include='*.pbxproj' "$PROJECT_CWD" 2>/dev/null
+  grep -rnoE 'lib[A-Za-z0-9_+.-]+\.tbd' --include='*.pbxproj' "$PROJECT_CWD" 2>/dev/null | sort -u
+  echo
+  echo "=== Linked headerless system libraries (SDK: ${SDK:-not found}) ==="
+  for lib in lzma archive; do
+    grep -rqE "\.linkedLibrary\(\"$lib\"|-l$lib([^A-Za-z0-9_]|$)|lib$lib\.tbd" \
+      --include='Package.swift' --include='*.xcconfig' --include='*.pbxproj' "$PROJECT_CWD" 2>/dev/null || continue
+    [ -n "$SDK" ] && [ -f "$SDK/usr/lib/lib$lib.tbd" ] && [ ! -f "$SDK/usr/include/$lib.h" ] \
+      && echo "lib$lib: linked; SDK has lib$lib.tbd but no $lib.h — non-public API (App Review 2.5.1)"
+  done
+  echo
+  echo "=== Vendored lzma.h / archive.h (headers the SDK does not ship) ==="
+  find "$PROJECT_CWD" \( -name 'lzma.h' -o -name 'archive.h' \) -not -path '*/.build/*' -not -path '*/DerivedData/*' 2>/dev/null
+} > "$AUDIT_DIR/tooling-raw/linked-libraries.txt" 2>&1
+```
+
 ### 4. Snapshot dependency lockfiles
 
 ```bash
@@ -175,6 +219,7 @@ This is for the user's situational awareness, not a persisted artifact.
 
 - `$AUDIT_DIR/tooling-raw/` populated with whatever was available
 - `$AUDIT_DIR/tooling-raw/STATUS.md` documents skipped tools
+- `$AUDIT_DIR/tooling-raw/plist-xml-lint.txt` and `linked-libraries.txt` exist (may be empty)
 - Walker state has `has_xcworkspace`, `has_xcodeproj`, `has_package`, `emergency_exit` set
 
 ## Outgoing edges

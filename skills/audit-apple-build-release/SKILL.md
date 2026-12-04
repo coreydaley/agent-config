@@ -120,6 +120,8 @@ Output
       info-plists.txt            (Info.plist dump per target)
       xcconfig-files.txt         (every .xcconfig found)
       export-options-plists.txt  (any ExportOptions.plist found)
+      plist-xml-lint.txt         (xmllint --noout per XML plist)
+      linked-libraries.txt       (library links; headerless system libs)
       STATUS.md
     claude.md                   (Phase 2 review sub-agent, A-prefix)
     synthesis.md                (Phase 3, S-prefix)

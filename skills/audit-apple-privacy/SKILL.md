@@ -104,6 +104,7 @@ Output
     MANIFEST.json               (created by audit-runner.sh init)
     tooling-raw/
       privacy-manifests.txt
+      privacy-manifest-lint.txt  (plutil vs strict xmllint parse; ITMS-91056)
       info-plist-privacy.txt
       third-party-sdks.txt
       idfa-att.txt

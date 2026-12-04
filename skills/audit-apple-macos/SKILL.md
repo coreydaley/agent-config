@@ -120,6 +120,7 @@ Output
       codesign-display.txt       (`codesign --display --entitlements -`
                                   per built *.app, if any)
       sparkle-detection.txt      (Sparkle 1/2 detection)
+      container-output.txt       (2.4.5(i): IntentFile / container writes)
       STATUS.md
     claude.md                   (Phase 2 review sub-agent, A-prefix)
     synthesis.md                (Phase 3, S-prefix)

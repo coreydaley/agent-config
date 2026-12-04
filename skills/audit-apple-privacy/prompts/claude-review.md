@@ -10,6 +10,8 @@ Perform a thorough Apple platform privacy compliance audit of the scope
 at the project root you've been pointed at. Tooling has already been run;
 raw output is in the audit dir's tooling-raw/ subdirectory. Read those
 files first: privacy-manifests.txt (PrivacyInfo.xcprivacy contents),
+privacy-manifest-lint.txt (plutil -lint vs strict XML parse per
+manifest, plus XML comment locations),
 info-plist-privacy.txt (purpose strings), third-party-sdks.txt (SPM /
 Cocoapods / XCFramework list), idfa-att.txt (IDFA + ATT call sites),
 required-reason-candidates.txt (UserDefaults / file timestamps / boot
@@ -51,6 +53,20 @@ NSPrivacyTracking matches actual tracking. NSPrivacyAccessedAPITypes
 declares required-reason API usage with Apple-assigned reason codes.
 NSPrivacyTrackingDomains lists tracking endpoints. App Store submission
 post-May-2024 requires this; absence = Submission Blocker.
+Well-formedness: every manifest (app AND each extension's own) must
+strict-parse as XML. `plutil -lint` is NOT an XML validator — it
+accepted a manifest whose comment contained `--` (a pasted
+`xcrun privacy --bundle ...` reminder), and App Store Connect rejected
+it with ITMS-91056 "Invalid privacy manifest". Any `STRICT XML: FAIL`
+in privacy-manifest-lint.txt = Submission Blocker, regardless of
+whether the keys are correct. Any XML comment in a manifest = Best
+Practice finding (recommend comment-free manifests; move rationale to
+source comments / commit messages) — escalate to Submission Blocker
+if the comment contains `--`. Extension manifests copied from the
+host inherit the host's defects; check each one. Recommend a unit test
+over the manifest SOURCE files that asserts no `<!--` and that
+Foundation's XMLParser.parse() returns true. Verification: `xmllint
+--noout PrivacyInfo.xcprivacy` exits 0.
 
 (2) PurposeStrings — every accessed sensitive resource has a clear
 NS*UsageDescription (NSCameraUsageDescription,
@@ -119,6 +135,8 @@ specific regulation and jurisdictional exposure. Best Practice → Low.
 
 Critical anchors:
 - Missing PrivacyInfo.xcprivacy for an App Store-bound submission
+- PrivacyInfo.xcprivacy that fails strict XML parsing (ITMS-91056),
+  even when `plutil -lint` reports OK
 - Third-party SDK on Apple's required list missing its Privacy Manifest
 - IDFA accessed without ATT flow
 - Purpose string missing for an accessed sensitive resource

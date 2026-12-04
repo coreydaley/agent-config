@@ -69,7 +69,9 @@ When to use it
 
 What it does
   Phase 1 — orient: snapshots Info.plist, Privacy Manifest, StoreKit
-            usage, auth/push usage, placeholder content into
+            usage, auth/push usage, placeholder content, linked
+            system libraries without public SDK headers (2.5.1),
+            and container-bound intent output (2.4.5(i)) into
             tooling-raw/. No emergency exit — rejection risk is a
             sprint blocker, not a "now" event.
   Phase 2 — review: a fresh sub-agent writes
@@ -109,6 +111,10 @@ Output
       storekit-usage.txt
       auth-and-push.txt
       placeholder-content.txt
+      non-public-libs.txt       (2.5.1: linked libs with no SDK header)
+      binary-imports.txt        (2.5.1: otool -L / nm -u per Mach-O;
+                                 set BUILT_APP= to point at a build)
+      container-output.txt      (2.4.5(i): IntentFile / container writes)
       STATUS.md
     claude.md                   (Phase 2 review sub-agent, A-prefix)
     synthesis.md                (Phase 3, S-prefix)
@@ -144,7 +150,8 @@ Nodes:
   walker state.
 - **`orient`** — Phase 1. Run Phase 1 tooling into `tooling-raw/`
   (Info.plist, Privacy Manifest, StoreKit, auth/push, placeholder
-  content). No emergency-exit condition for this audit.
+  content, non-public system libraries + built-binary imports,
+  container-bound output). No emergency-exit condition for this audit.
 - **`emergency_exit`** — placeholder; not reachable in normal
   operation (the `orient → emergency_exit` edge stays for graph
   uniformity with `/audit-*` siblings).

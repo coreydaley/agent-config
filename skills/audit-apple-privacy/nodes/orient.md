@@ -54,6 +54,24 @@ find "$PROJECT_CWD" -name "PrivacyInfo.xcprivacy" -not -path '*/.*' \
   -exec sh -c 'echo "=== $1 ==="; cat "$1"' _ {} \; \
   > "$AUDIT_DIR/tooling-raw/privacy-manifests.txt" 2>&1 || true
 
+# Strict-XML validity of every Privacy Manifest. plutil -lint and
+# PropertyListSerialization accept `--` inside an XML comment; App Store
+# Connect's parser does not (ITMS-91056 "Invalid privacy manifest").
+{
+  find "$PROJECT_CWD" -name "PrivacyInfo.xcprivacy" -not -path '*/.git/*' -not -path '*/DerivedData/*' 2>/dev/null \
+    | while read -r f; do
+      echo "=== $f ==="
+      echo "plutil -lint: $(plutil -lint "$f" 2>&1 | sed 's/.*: //')"
+      if command -v xmllint >/dev/null; then
+        out=$(xmllint --noout "$f" 2>&1)
+      else
+        out=$(python3 -I -c 'import sys,xml.etree.ElementTree as E; E.parse(sys.argv[1])' "$f" 2>&1 | tail -1)
+      fi
+      if [ -n "$out" ]; then echo "STRICT XML: FAIL"; echo "$out"; else echo "STRICT XML: OK"; fi
+      grep -n '<!--' "$f" | sed 's/^/XML comment at line /'
+    done
+} > "$AUDIT_DIR/tooling-raw/privacy-manifest-lint.txt" 2>&1 || true
+
 # Info.plist purpose strings
 find "$PROJECT_CWD" -name "Info.plist" -not -path '*/.*' -not -path '*/Pods/*' \
   -exec sh -c 'echo "=== $1 ==="; \
@@ -169,6 +187,7 @@ In conversational text (not a persisted file), note:
 - Resolved scope (`$PROJECT_CWD`) and any obvious sub-paths (`*.xcodeproj/`, `Package.swift`, `Podfile`)
 - Whether the app has a `PrivacyInfo.xcprivacy` (from `privacy-manifests.txt`)
 - Whether bundled SDKs have manifests (from `privacy-manifests.txt` vs. `third-party-sdks.txt`)
+- Whether every manifest strict-parses (from `privacy-manifest-lint.txt`) — a `STRICT XML: FAIL` with `plutil -lint: OK` is the ITMS-91056 signature; also count manifests that contain XML comments at all
 - Whether IDFA is accessed and whether ATT is implemented (from `idfa-att.txt`)
 - Declared purpose strings and supported locales (from `info-plist-privacy.txt`)
 - Distribution channel hint (App Store vs. Enterprise vs. Developer ID vs. side-load) — calibrates severity
@@ -184,7 +203,7 @@ scripts/walk.sh set --state "$STATE" --key emergency_exit --value "$EMERGENCY"
 
 ## Outputs
 
-- `$AUDIT_DIR/tooling-raw/` populated with privacy-manifests.txt, info-plist-privacy.txt, third-party-sdks.txt, idfa-att.txt, required-reason-candidates.txt, distribution-channel.txt
+- `$AUDIT_DIR/tooling-raw/` populated with privacy-manifests.txt, privacy-manifest-lint.txt, info-plist-privacy.txt, third-party-sdks.txt, idfa-att.txt, required-reason-candidates.txt, distribution-channel.txt
 - `$AUDIT_DIR/tooling-raw/STATUS.md` documents skipped tools
 - Walker state has `emergency_exit` and `emergency_reasons` set
 
