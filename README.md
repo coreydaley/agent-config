@@ -77,7 +77,7 @@ Skills are auto-discovered from `~/.claude/skills/` and invoked as `/skill-name`
 | `/tag` | Pick the next semantic version from conventional commits and create the tag (confirms first, never pushes) |
 | `/feature-create` | Shape a fuzzy idea into a GitHub feature issue (`type/feature`) grounded in the repo README; large features are graded by a fresh reviewer before filing |
 | `/feature-plan` | Plan a feature issue into self-assigned native GitHub sub-issues ordered by blocked-by dependencies, with drafts and critiques from fresh sub-agents |
-| `/feature-work` | Build a feature's sub-issues on a `feature/<slug>` branch — one commit per sub-issue with `Closes #N`, pushed but never merged; ends with a punch list |
+| `/feature-work` | Build a feature's sub-issues on a `feature/<slug>` branch — one commit per sub-issue with `Closes #N`, pushed as it goes, merged into the default branch when every sub-issue ships and the full checks pass; ends with a punch list |
 | `/issue-create` | Capture a standalone bug / enhancement / chore / docs item as a labeled GitHub issue |
 | `/project-create` | Discuss a new project, then scaffold it: private GitHub repo, bare clone + worktree, README and overview |
 | `/skill-creator` | Author a new skill: pick the pattern (dot-graph or CLI wrapper), scaffold, validate, hand off uncommitted |

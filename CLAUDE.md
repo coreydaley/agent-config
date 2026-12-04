@@ -98,7 +98,7 @@ Skills currently on this pattern: `commit`, `pr-plan`, `pr-build`, `pr-review`, 
 
 ## Feature workflow
 
-End-to-end lifecycle for capturing, planning, and building work as a **feature** — a GitHub issue (`type/feature` label) whose body is the spec, grounded in the repo README (no PRD, no milestone). Three skills compose: `/feature-create` captures the feature issue, `/feature-plan` decomposes it into native GitHub sub-issues ordered by native blocked-by dependencies, and `/feature-work` builds those sub-issues on a `feature/<slug>` branch — one commit per sub-issue with `Closes #N`, pushed but not merged. The user merges by hand later (which fires each `Closes #N` and closes the sub-issues), then closes the feature.
+End-to-end lifecycle for capturing, planning, and building work as a **feature** — a GitHub issue (`type/feature` label) whose body is the spec, grounded in the repo README (no PRD, no milestone). Three skills compose: `/feature-create` captures the feature issue, `/feature-plan` decomposes it into native GitHub sub-issues ordered by native blocked-by dependencies, and `/feature-work` builds those sub-issues on a `feature/<slug>` branch — one commit per sub-issue with `Closes #N`, pushed as it goes. When every sub-issue has shipped and the full checks pass, it merges the branch into the default branch itself (which fires each `Closes #N` and closes the sub-issues and the feature); otherwise it leaves the branch pushed and says what's left.
 
 ## PR workflow
 
@@ -175,7 +175,14 @@ Scripts go in `scripts/`, experiments and POCs go in `projects/<n>/`. Run `make 
 
 ## Git
 
-**NEVER commit or push git changes unless explicitly instructed to do so.** This is an absolute rule with no exceptions — do not commit "just to save progress", do not push after committing, do not assume that completing a task implies permission to commit. Always wait for an explicit instruction like "commit this" or "go ahead and push".
+**Work on branches; commit, push and merge on your own.** Sessions work autonomously, so they don't wait on the user for git:
+
+- **Never work on the default branch.** Each piece of work gets a `feature/<slug>` or `fix/<slug>` branch in its own worktree. Commit and push there freely, whenever it helps; no need to ask.
+- **Merge when the work is complete.** Bring the branch up to date with the default branch, run the repo's full checks (its whole test suite and build, plus whatever its CLAUDE.md lists), and if everything passes, merge into the default branch with a merge commit (`--no-ff`), push, and delete the branch. `/feature-work` does this at the end of a feature.
+- **Stop and report instead of merging** when a check fails, a conflict needs judgment, or part of the work is deferred to the user. The branch stays pushed for later.
+- **Never** force-push or rewrite the default branch, skip hooks (`--no-verify`), or touch someone else's uncommitted work in a worktree; leave it and work in another worktree.
+- **Still ask first** for what isn't a git change to the repo: releases and pushed tags, App Store and distribution steps, account-side steps (developer portal, capabilities, cloud consoles), production data or schema changes, deleting remote data, and publishing anything outside the repo.
+- A project's CLAUDE.md can tighten this (for example "ask before merging"); the stricter rule wins.
 
 **Always clone repositories bare and use git worktrees.** When cloning a repo, use `git clone --bare <url> <dir>` and manage branches as worktrees via `git worktree add`.
 
