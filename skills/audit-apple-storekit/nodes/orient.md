@@ -115,6 +115,36 @@ if [ -z "${SKIP_GREP:-}" ] && [ -n "$RG" ]; then
 fi
 ```
 
+### 4b. `SKTestSession` tests and where they run
+
+`SKTestSession` entitlement tests only pass in the **logged-in GUI launchd domain**. Run from a non-GUI context (an agent's shell tool, plain SSH, a launchd-started CI runner), purchases come back `.unverified`, `Transaction.currentEntitlements` is empty, and every "buy → owned" test fails while every "not owned" test passes — it reads as an entitlement bug but isn't. Capture the test files and every automation that runs them, plus the serialization and teardown hygiene those tests need.
+
+```bash
+if [ -z "${SKIP_GREP:-}" ]; then
+  GREP_SRC=(grep -rnE --include='*.swift' --include='*.xctestplan' --include='*.xcscheme'
+            --exclude-dir=.build --exclude-dir=DerivedData --exclude-dir=.git)
+  {
+    echo "=== SKTestSession usage ==="
+    "${GREP_SRC[@]}" 'SKTestSession|buyProduct\(|refundTransaction\(|askToBuyEnabled' "$PROJECT_CWD" 2>/dev/null | head -60
+    echo
+    echo "=== Serialization (@Suite(.serialized) / parallelizable in schemes / test plans) ==="
+    "${GREP_SRC[@]}" '\.serialized|parallelizable' "$PROJECT_CWD" 2>/dev/null | head -30
+    echo
+    echo "=== clearTransactions placement (expect a defer / teardown, not only setup) ==="
+    "${GREP_SRC[@]}" -B 1 'clearTransactions\(' "$PROJECT_CWD" 2>/dev/null | head -40
+    echo
+    echo "=== Automation that runs tests (CI / scripts) — GUI launchd domain? ==="
+    for f in "$PROJECT_CWD"/.github/workflows/*.y*ml "$PROJECT_CWD"/fastlane/Fastfile \
+             "$PROJECT_CWD"/Makefile "$PROJECT_CWD"/bitrise.yml "$PROJECT_CWD"/.gitlab-ci.yml \
+             "$PROJECT_CWD"/ci_scripts/* "$PROJECT_CWD"/scripts/*; do
+      [ -f "$f" ] || continue
+      grep -nE 'xcodebuild[^|]*test|swift test|scan\(|run_tests|xctestrun|launchctl asuser|ssh ' "$f" 2>/dev/null \
+        | sed "s|^|$f:|"
+    done
+  } > "$AUDIT_DIR/tooling-raw/sktestsession.txt" 2>&1
+fi
+```
+
 ### 5. Target-platform detection
 
 ```bash
@@ -162,6 +192,7 @@ In conversational text (not a persisted file), note:
 - Whether any server-side validation appears to exist — search for `jwsRepresentation` being sent over network (`URLSession`, etc.) or only being stored locally
 - Paywall surface: is it the SwiftUI `SubscriptionStoreView` / `StoreView` / `ProductView` (Apple-provided, gets HIG correctness for free) or a hand-rolled paywall (audit it for Guideline 3.1.2 compliance)
 - Test surface: any `SKTestSession` usage, any XCUITest hitting the paywall, any `.storekit` config attached to a test plan
+- Where `SKTestSession` tests run (from `sktestsession.txt`): Xcode ⌘U / Xcode Cloud / a GUI-session runner (e.g. `launchctl asuser`) vs. a headless shell, SSH, or a launchd-started CI agent that would produce false "owned" failures
 
 **If no Swift/Obj-C source found**: notify and stop, no StoreKit to audit.
 **If neither StoreKit 2 nor StoreKit 1 imports detected**: notify, suggest the user verify they meant to run a StoreKit audit (maybe the app doesn't ship IAP).

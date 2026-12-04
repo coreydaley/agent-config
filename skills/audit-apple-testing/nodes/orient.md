@@ -81,6 +81,17 @@ fi
   echo
   echo "=== Snapshot testing libraries ==="
   grep -rln "SnapshotTesting\|assertSnapshot\|AccessibilitySnapshot" --include="*.swift" "$PROJECT_CWD" 2>/dev/null | head -20
+  echo
+  echo "=== GUI-session-dependent tests (SKTestSession) ==="
+  grep -rln "SKTestSession" --include="*.swift" "$PROJECT_CWD" 2>/dev/null
+  echo
+  echo "=== Test runners in CI / scripts (headless shell, SSH, launchctl asuser?) ==="
+  for f in "$PROJECT_CWD"/.github/workflows/*.y*ml "$PROJECT_CWD"/fastlane/Fastfile \
+           "$PROJECT_CWD"/Makefile "$PROJECT_CWD"/bitrise.yml "$PROJECT_CWD"/.gitlab-ci.yml \
+           "$PROJECT_CWD"/ci_scripts/* "$PROJECT_CWD"/scripts/*; do
+    [ -f "$f" ] || continue
+    grep -nE 'xcodebuild[^|]*test|swift test|scan\(|run_tests|xctestrun|launchctl asuser|ssh ' "$f" 2>/dev/null | sed "s|^|$f:|"
+  done
 } > "$AUDIT_DIR/tooling-raw/test-inventory.txt"
 ```
 
@@ -103,6 +114,8 @@ In conversational text (not a persisted file), note:
 - Mix of XCTest vs Swift Testing (Swift Testing ships with Xcode 16+ and runs alongside XCTest; gated by **toolchain**, not deployment target)
 - Whether `#Preview` blocks exist for SwiftUI Views
 - The project's apparent SwiftUI view-testing strategy (ViewInspector? snapshot? preview-based? business-logic-in-VM only?)
+- Whether any `SKTestSession` suites exist and whether the runners in `test-inventory.txt` give them a logged-in GUI launchd domain (Xcode ⌘U, Xcode Cloud, a GUI-session runner) or a headless shell / SSH / launchd-started agent
+- **Treat the `swift test` result in `swift-test.log` with care for `SKTestSession` suites**: orient itself runs from a non-GUI shell, so their "owned" failures there are environmental, not evidence of a bug
 - Whether CI configuration runs the UI test target (look at `.github/workflows/`, `fastlane/`, `Bitrise.yml`, etc.)
 - **If no Swift/Apple source found**: notify and stop
 
