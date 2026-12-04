@@ -6,8 +6,11 @@
 // per repo (worktree-isolated, off the default branch), walks the
 // sub-issues in dependency order (topo-sorted by native blocked-by deps),
 // and commits one commit per sub-issue
-// (Closes #N) to the feature branch, pushing as it goes. It NEVER merges:
-// the issues close when the USER merges the branch later. A single
+// (Closes #N) to the feature branch, pushing as it goes. When every
+// sub-issue has shipped, nothing is deferred and the full checks pass on
+// the branch brought up to date with the default branch, it merges the
+// branch (--no-ff) and pushes, which closes the issues. Otherwise the
+// branch stays pushed and summarize says why. A single
 // sub-issue failure is recorded and skipped, never halts the run.
 // Resume is git-derived: a sub-issue whose Closes #N commit is already on
 // the feature branch is done and is skipped — no flag, no stored cursor.
@@ -44,9 +47,11 @@ digraph feature_work {
     commit_push      [shape=box, style="rounded,filled", fillcolor="#e1f5fe",
                       label="commit-push\n(one commit per sub-issue,\nCloses #N, push to feature branch)"];
     summarize        [shape=box, style="rounded,filled", fillcolor="#e1f5fe",
-                      label="summarize\n(rundown + DEFER punch list,\nnext-step: merge is yours)"];
+                      label="summarize\n(rundown + DEFER punch list,\nmerged or why not)"];
 
     // -- Decision nodes (diamonds) -------------------------------------
+    merge            [shape=diamond, style=filled, fillcolor="#ffe0b2",
+                      label="merge\n(all shipped + checks pass:\nmerge --no-ff, push, close)"];
     verify_worktree  [shape=diamond, style=filled, fillcolor="#ffe0b2",
                       label="verify-worktree\n(per-repo: find/create\nfeature/<slug> worktree, auto)"];
 
@@ -61,7 +66,7 @@ digraph feature_work {
     load_context     -> detect_repo;
     detect_repo      -> verify_worktree;
     show_plan        -> implement;
-    commit_push      -> summarize;
+    commit_push      -> merge;
     summarize        -> terminal;
 
     // verify-worktree: auto-create the feature/<slug> worktree. Only a
@@ -71,10 +76,10 @@ digraph feature_work {
     verify_worktree -> terminal        [label="worktree_missing"];
 
     // detect-inflight: automatic git-derived resume. Proceed in the normal
-    // case; only route to terminal when there's literally nothing to do
-    // (every sub-issue already shipped a Closes #N commit on the branch).
+    // case; when every sub-issue already shipped a Closes #N commit on the
+    // branch, go straight to merge (a re-run after the punch list is done).
     detect_inflight -> show_plan [label="proceed"];
-    detect_inflight -> terminal  [label="nothing_to_do"];
+    detect_inflight -> merge     [label="nothing_to_do"];
 
     // No approval gate — show_plan flows straight into implement. The run
     // is autonomous.
@@ -85,7 +90,11 @@ digraph feature_work {
     // (and deferrals) and surfaces them in summarize. A single sub-issue
     // target flows through the graph-level validate-success -> commit-push.
     implement -> validate_success [label="single_subissue"];
-    implement -> summarize        [label="feature_walk_complete"];
+    implement -> merge            [label="feature_walk_complete"];
+
+    // merge: only a complete, green feature lands on the default branch.
+    merge -> summarize [label="merged"];
+    merge -> summarize [label="not_merged"];
 
     // validate-success: auto-proceed to commit when tests pass (unmet
     // non-test criteria are noted in the commit, not blocked on). Only a

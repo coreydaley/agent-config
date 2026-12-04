@@ -1,13 +1,13 @@
 # Node: summarize
 
-Per-repo / per-sub-issue rundown, the **DEFER punch list** (the collaborative ~10%), and the next step — which reminds the user the merge is theirs. Then stop.
+Per-repo / per-sub-issue rundown, the **DEFER punch list** (the collaborative ~10%), whether the feature merged (and why not, if it didn't), and the next step. Then stop.
 
 ## Inputs
 
 - Result fields from walker state:
   - **single sub-issue:** `implement_results`, `tests_passed`, `criteria_results`, `commit_results`
   - **multi-sub-issue walk:** `feature_walk_results` (object map keyed by sub-issue ref `<owner/repo#m>`, each entry `{tests, criteria, commits}`) plus `implement_results` and `shipped_subissue_ids`
-- Plus: `feature_ref`, `feature_title`, `feature_branch`, `repos`, `subissue_ids`, `active_subissue_ids`, `deferrals`
+- Plus: `feature_ref`, `feature_title`, `feature_branch`, `repos`, `subissue_ids`, `active_subissue_ids`, `deferrals`, `merge_result`
 
 ```bash
 STATE="<path>"
@@ -19,13 +19,14 @@ Print a concise summary:
 
 ```
 Feature:       <feature_ref> — <feature_title>
-Branch:        <feature/<slug>>  (commits land here; NOT merged)
+Branch:        <feature/<slug>>
+Merged:        <yes: <merge sha> on <default> | no: <merge_result.reason>>
 Repos:         <single | multi: repo1, repo2>
 
 Sub-issues:
   shipped (commit on branch):
-    - <owner>/<repo>#5  →  <sha>  (open — closes on merge)
-    - <owner>/<repo>#6  →  <sha>  (open — closes on merge)
+    - <owner>/<repo>#5  →  <sha>  (closed by the merge | open until merged)
+    - <owner>/<repo>#6  →  <sha>  (closed by the merge | open until merged)
   resumed/skipped (already on branch from a prior run):
     - <owner>/<repo>#4  →  <sha>
   failed (recorded, not committed):
@@ -62,27 +63,22 @@ If there were no deferrals, say so: "Nothing deferred — the full feature built
 
 ## Suggested next step
 
-The sub-issues are committed on the feature branch but **OPEN** — they close when the user merges. Frame the next step around that:
+**Merged:** say so plainly, with the merge SHA per repo, that the sub-issues and the feature closed, and whether the local default-branch checkout was fast-forwarded or left alone because it had uncommitted changes. Nothing is left unless the punch list says so.
 
-```
-Branch <feature/<slug>> is ready on each repo. The sub-issues stay open until
-you merge.
+**Not merged:** lead with `merge_result.reason` and what clears it:
 
-Next (your call):
-  - Review the branch, finish the punch list together, then merge
-    <feature/<slug>> → <default-branch> per repo — that fires each Closes #N
-    and closes the sub-issues.
-  - Or re-run /feature-work <feature_ref> later to resume any failed/unfinished
-    sub-issues (already-shipped ones are skipped automatically).
-```
+- unshipped or failed sub-issues → re-run `/feature-work <feature_ref>` (shipped ones are skipped) after fixing what failed;
+- deferred items → finish the punch list together, then re-run, and the merge happens at the end;
+- conflict or red checks after updating from the default branch → resolve on the feature branch, then re-run;
+- the project asks to merge by hand, or branch protection needs a PR → the branch is pushed and ready for the user.
 
-If any sub-issue failed, surface those separately so the user knows what to revisit. If a push was rejected, call it out — that sub-issue's commit didn't reach the branch.
+If a push was rejected, call it out — that sub-issue's commit didn't reach the branch.
 
 ## Don'ts
 
 - **Don't run `git push`** here. `commit-push` already pushed each sub-issue's commit to the feature branch.
 - **Don't re-touch the sub-issues here.** `implement` / `commit-push` already commented and assigned them; summarize only reports.
-- **Don't merge, don't open a PR.** This flow stops at the pushed feature branch; the merge is the user's.
+- **Don't merge here, don't open a PR.** The `merge` step already decided.
 - **Don't close any sub-issue.** They close on merge.
 - **Don't bury the punch list.** It's the point of the handoff — make it prominent.
 

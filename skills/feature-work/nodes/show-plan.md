@@ -38,4 +38,4 @@ scripts/walk.sh transition --state "$STATE" --from show_plan --to implement
 - **Render the full picture, then proceed.** This is a non-blocking render for transparency — there's **no approval gate**. After printing the plan, flow straight into `implement` and build every sub-issue.
 - **Don't ask the user to approve or pick sub-issues.** The run is autonomous; do every sub-issue the feature resolved to.
 - **Don't dump every sub-issue's body.** Print the work-list table + the first active sub-issue's body, then start working. Per-sub-issue bodies are re-rendered in `implement` as each comes up.
-- **Remind the user the merge is theirs.** A one-line note that the commits land on `feature/<slug>` and the sub-issues close when they merge sets expectations before the run.
+- **Say how it ends.** A one-line note that the commits land on `feature/<slug>`, and that a finished, green feature is merged into the default branch at the end (closing the sub-issues), sets expectations before the run.

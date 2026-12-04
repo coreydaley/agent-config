@@ -15,7 +15,7 @@ FEATURE_BRANCH=$(scripts/walk.sh get --state "$STATE" --key feature_branch)
 
 ## What "already done" means
 
-A sub-issue is **done** when a commit carrying its `Closes #<m>` trailer is already on the feature branch. That's the durable, idempotent signal — it survives `$TMPDIR` cleanup, reboots, and re-runs, because it lives in git history, not in any walker state. (Sub-issues stay *open* until the user merges, so issue state alone can't tell you what's done this branch — the commit log is the source of truth.)
+A sub-issue is **done** when a commit carrying its `Closes #<m>` trailer is already on the feature branch. That's the durable, idempotent signal — it survives `$TMPDIR` cleanup, reboots, and re-runs, because it lives in git history, not in any walker state. (Sub-issues stay *open* until the branch is merged, so issue state alone can't tell you what's done this branch — the commit log is the source of truth.)
 
 ### Scan the feature branch for shipped sub-issues
 
@@ -67,7 +67,7 @@ If a feature-branch worktree has uncommitted changes (e.g. a prior run was inter
 ## Outgoing edges
 
 - **`proceed`** → `show-plan`. There's work to do; carry on autonomously.
-- **`nothing_to_do`** → `terminal`. Every sub-issue already shipped a commit on the feature branch — nothing left to build. (Remind the user the branch is ready to merge.)
+- **`nothing_to_do`** → `merge`. Every sub-issue already shipped a commit on the feature branch — nothing left to build, so the finished feature goes to the merge check (typical after the punch list was finished and the skill re-run).
 
 Record exactly one:
 
@@ -76,11 +76,11 @@ Record exactly one:
 scripts/walk.sh transition --state "$STATE" --from detect_inflight --to show_plan --condition proceed
 
 # Nothing left:
-scripts/walk.sh transition --state "$STATE" --from detect_inflight --to terminal --condition nothing_to_do
+scripts/walk.sh transition --state "$STATE" --from detect_inflight --to merge --condition nothing_to_do
 ```
 
 ## Notes
 
-- **Never prompt here.** The run is autonomous; this node only detects and decides. The only exit is "nothing to do."
+- **Never prompt here.** The run is autonomous; this node only detects and decides. With nothing left to build it goes to `merge`.
 - **The feature branch's commit log is the cursor.** Resume is idempotent by construction — re-running the same `/feature-work <feature-issue-ref>` picks up exactly where the branch left off. There is no `--continue`; there is no stored position.
-- **A shipped sub-issue means its commit is on the branch — not that it's merged.** It still shows OPEN on GitHub until the user merges. Skip it for *this* run's work, but it's not "closed" yet.
+- **A shipped sub-issue means its commit is on the branch — not that it's merged.** It still shows OPEN on GitHub until the branch is merged. Skip it for *this* run's work, but it's not "closed" yet.
