@@ -53,7 +53,7 @@ MSG="Merge branch '$FEATURE_BRANCH': $FEATURE_TITLE"
 
 Closes #$FEATURE_NUMBER"
 MERGE=$(git commit-tree "$TREE" -p "$BASE" -p HEAD -m "$MSG")
-git push origin "$MERGE:refs/heads/$DEFAULT"
+git push origin "${MERGE}:refs/heads/${DEFAULT}"   # braces: zsh reads $MERGE:r as a modifier
 ```
 
 - The push is a fast-forward of the default branch to a `--no-ff`-style merge commit. **Never force it.**
