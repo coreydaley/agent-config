@@ -55,6 +55,10 @@ Claude Code has access to file system tools (Read, Write, Edit, Glob, Grep), Bas
 
 When something needs a reminder (check back on a date, a deadline, a follow-up), create it in the **Apple Reminders app** (via `osascript`, default list, with a due date and alert, and enough context in the notes to act on it; build the date field by field with `set day of d to 1` before setting year and month, or it rolls over into the wrong month). Don't use Claude scheduled tasks, cron jobs or other internal reminders for this; they only fire while the app is open and don't notify the user. Scheduled tasks are only for unattended work Claude should actually do, and only when the user asks for one.
 
+### Reaching the Mac mini over SSH
+
+Use `ssh mini` at home. `mini-tailscale` is the backup entry for the same machine over Tailscale, for when we're away from home: if `mini` doesn't connect, try `ssh mini-tailscale` before concluding the mini is down. Both are defined in the private `~/.ssh/config`; keep addresses and hostnames there, not in this repo.
+
 ### Apple StoreKit tests need the GUI launchd domain (any project with `SKTestSession`)
 
 `SKTestSession`-backed StoreKit tests only work in the **logged-in GUI launchd domain**. Running `xcodebuild test` through the **Bash tool** (a non-GUI launchd domain) makes transactions come back `.unverified` with an empty `Transaction.currentEntitlements`, so every "buy → owned" entitlement test fails while "not owned" cases pass — it *looks* like a code bug but is not. They pass in **Xcode ⌘U** and on a **GUI-session runner** (e.g. the `xcuitest-on-mini` skill, which uses `launchctl asuser`). **Never trust a Bash `xcodebuild test` result for `SKTestSession` entitlement tests** — run them via ⌘U or a GUI-domain runner, and keep them serial (`@Suite(.serialized)` + a non-parallelizable test target, since the StoreKit test env is process-global per-user). A corrupt local StoreKit agent (transactions unverified even in the GUI domain) is fixed by quitting Xcode, `rm -rf ~/Library/Caches/com.apple.storekitagent`, and rebooting. Don't dismiss these reds as "environmental noise" — diagnose the domain.
