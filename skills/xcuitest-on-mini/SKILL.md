@@ -117,6 +117,9 @@ bash scripts/run.sh --help
 
 - `XCUITEST_ON_MINI_HOST` must be set (e.g. in `~/.zshrc`), and the Mac mini must be reachable as `$XCUITEST_ON_MINI_USER@$XCUITEST_ON_MINI_HOST` (user defaults to your local username)
   via SSH key auth (no password).
+- `XCUITEST_ON_MINI_FALLBACK_HOST` is optional: a second hostname or
+  `~/.ssh/config` alias for the same mini (e.g. over a VPN), used for the
+  whole run when `XCUITEST_ON_MINI_HOST` doesn't connect within 5 seconds.
 - Xcode must be installed on the mini at the canonical location.
 - `brew install xcbeautify` on the mini is optional but nicer
   output.
@@ -143,6 +146,7 @@ Override hostname / user / staging dir via env if you ever stand up a
 second runner:
 
 - `XCUITEST_ON_MINI_HOST=…`
+- `XCUITEST_ON_MINI_FALLBACK_HOST=…`
 - `XCUITEST_ON_MINI_USER=…`
 - `XCUITEST_ON_MINI_DIR=…` (remote staging base; default
   `~/.xcuitest-on-mini` of the remote user)

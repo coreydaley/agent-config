@@ -24,6 +24,7 @@ set -euo pipefail
 
 # The host has no default: set XCUITEST_ON_MINI_HOST in your shell profile.
 REMOTE_HOST="${XCUITEST_ON_MINI_HOST:-}"
+FALLBACK_HOST="${XCUITEST_ON_MINI_FALLBACK_HOST:-}"
 REMOTE_USER="${XCUITEST_ON_MINI_USER:-$(id -un)}"
 REMOTE_MIRROR_BASE="${XCUITEST_ON_MINI_DIR:-/Users/${REMOTE_USER}/.xcuitest-on-mini}"
 SCHEME=""
@@ -88,6 +89,10 @@ FLAGS
 
 ENVIRONMENT
   XCUITEST_ON_MINI_HOST   Remote hostname (required), e.g. the mini's Bonjour name
+  XCUITEST_ON_MINI_FALLBACK_HOST
+                          Host or ~/.ssh/config alias to use when the main
+                          host can't be reached, e.g. the mini over a VPN.
+                          Optional.
   XCUITEST_ON_MINI_USER   Remote SSH user. Default: your local username
   XCUITEST_ON_MINI_DIR    Remote staging base the local tree is mirrored
                           under (local path preserved beneath it). Keeps
@@ -248,6 +253,27 @@ RSYNC="$(command -v /opt/homebrew/bin/rsync || command -v rsync)"
 if [[ -z "$RSYNC" ]]; then
   echo "error: rsync not found on PATH" >&2
   exit 1
+fi
+
+# -----------------------------------------------------------------------
+# Pick a host that answers: the main one, else the fallback.
+# -----------------------------------------------------------------------
+
+reachable() {
+  ssh -o BatchMode=yes -o ConnectTimeout=5 "${REMOTE_USER}@$1" true
+}
+
+if ! reachable "$REMOTE_HOST"; then
+  if [[ -z "$FALLBACK_HOST" ]]; then
+    echo "error: can't connect to ${REMOTE_HOST} (set XCUITEST_ON_MINI_FALLBACK_HOST to try another route)" >&2
+    exit 1
+  fi
+  echo "==> Can't connect to ${REMOTE_HOST}; trying ${FALLBACK_HOST}"
+  if ! reachable "$FALLBACK_HOST"; then
+    echo "error: can't connect to ${REMOTE_HOST} or ${FALLBACK_HOST}" >&2
+    exit 1
+  fi
+  REMOTE_HOST="$FALLBACK_HOST"
 fi
 
 # -----------------------------------------------------------------------
